@@ -158,5 +158,3 @@ Roteiro manual: importar demonstração, abrir mapa, consultar ponto, alternar c
 Este é um protótipo de demonstração. A base é compartilhada, sem autenticação, e desaparece ao reiniciar o processo. Não execute múltiplos workers com armazenamento em memória. O mapa de fundo depende de acesso à internet (OpenStreetMap); coordenadas e contagens não são enviadas a um serviço de geocodificação.
 
 Para um piloto: autenticação e autorização, isolamento por organização, banco de dados, trilha de auditoria, governança dos dados de saúde, referência geográfica revisada, testes automatizados e validação dos indicadores com a equipe responsável.
-#   t c c - m e d  
- 
