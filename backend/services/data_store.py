@@ -11,12 +11,22 @@ class DataStore:
                 cls._instance = super(DataStore, cls).__new__(cls)
                 cls._instance._data = None
                 cls._instance._metadata = {}
+                cls._instance._contacts = None
+                cls._instance._contacts_metadata = {'disponivel': False}
         return cls._instance
-    
-    def set_data(self, df: pd.DataFrame, metadata=None):
+
+    def set_data(self, df: pd.DataFrame, metadata=None, contacts=None, contacts_metadata=None):
+        # Casos e contatos são trocados juntos para que nunca fiquem de importações diferentes
         with self._lock:
             self._data = df.copy()
             self._metadata = dict(metadata or {})
+            self._contacts = None if contacts is None else contacts.copy()
+            self._contacts_metadata = dict(contacts_metadata or {'disponivel': False})
+
+    def get_contacts(self) -> tuple:
+        with self._lock:
+            contacts = None if self._contacts is None else self._contacts.copy()
+            return contacts, dict(self._contacts_metadata)
 
     def get_metadata(self) -> dict:
         with self._lock:

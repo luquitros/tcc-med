@@ -38,7 +38,7 @@ export const ClinicalFormsChart: React.FC<{ cases: CasoHanseniase[] }> = ({ case
           </BarChart>
         </ResponsiveContainer>
       )}
-      {missingNeural && <p className="mt-3 text-xs text-slate-500">A planilha importada não possui a coluna neural_pura.</p>}
+      {missingNeural && <p className="mt-3 text-xs text-slate-500">Neural Pura não informada neste recorte (coluna neural_pura ausente ou vazia).</p>}
     </div>
   );
 };

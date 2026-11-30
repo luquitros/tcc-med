@@ -30,7 +30,55 @@ export interface CasoHanseniase {
   tem_casos?: boolean;
   tem_menor_15?: boolean;
   tem_grau_2?: boolean;
+  id_caso?: string | null;
 }
+
+export type SituacaoAvaliacao = 'avaliado' | 'pendente' | 'outra' | 'sem_informacao';
+
+export interface ContatoDomiciliar {
+  id_contato: string;
+  id_caso: string;
+  id_unidade: string | null;
+  unidade: string | null;
+  municipio: string | null;
+  estado: string | null;
+  avaliacao: SituacaoAvaliacao;
+  situacao_avaliacao: string | null;
+  situacao_acompanhamento: string | null;
+  caso_encontrado: boolean | null;
+}
+
+export interface ContatosPorUnidade {
+  unidade: string | null;
+  municipio: string | null;
+  estado: string | null;
+  total: number;
+  avaliados: number;
+  pendentes: number;
+  outra_situacao: number;
+  sem_informacao: number;
+}
+
+export type ContatosResumo =
+  | { disponivel: false }
+  | {
+    disponivel: true;
+    vinculo_verificavel: boolean;
+    avaliacao_disponivel: boolean;
+    acompanhamento_disponivel: boolean;
+    total: number;
+    pessoas_distintas: number;
+    casos_com_contatos: number;
+    avaliados: number;
+    pendentes: number;
+    outra_situacao: number;
+    sem_informacao: number;
+    caso_nao_encontrado: number;
+    por_unidade: ContatosPorUnidade[];
+    acompanhamento: Record<string, number>;
+    filtros_nao_aplicados: string[];
+    contatos: ContatoDomiciliar[];
+  };
 
 export interface UploadResponse {
   success: boolean;
@@ -40,6 +88,7 @@ export interface UploadResponse {
   colunas_encontradas: string[];
   preview: Record<string, unknown>[];
   warnings?: string[];
+  contatos_importados?: number | null;
 }
 
 export interface ResumoAnalytics {

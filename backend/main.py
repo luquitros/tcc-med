@@ -12,6 +12,7 @@ from services.data_store import data_store
 from services.excel_parser import parse_excel
 from services.geocoding import enrich_dataframe
 from services.analytics import get_resumo, get_mapa_data, get_alertas
+from services.contacts import CASE_FILTERS, case_id_warnings, contact_summary, filter_contacts, parse_contacts
 
 app = FastAPI(title="Painel Hansen\u00edase API")
 
@@ -75,7 +76,11 @@ async def upload_file(file: UploadFile = File(...), demonstracao: bool = Form(Fa
             warnings.append(f'{discarded} registros descartados por localidade ou data inválida.')
         if df['data_notificacao'].dt.year.eq(2000).any():
             warnings.append('Há períodos sem ano explícito. O ano 2000 é usado apenas como referência interna; informe o ano para comparação temporal.')
-        data_store.set_data(df, {'filename': file.filename, 'demonstracao': demonstracao, 'warnings': warnings})
+        warnings.extend(case_id_warnings(df))
+        contacts, contacts_metadata, contact_warnings = parse_contacts(contents, df)
+        warnings.extend(contact_warnings)
+        data_store.set_data(df, {'filename': file.filename, 'demonstracao': demonstracao, 'warnings': warnings},
+                            contacts, contacts_metadata)
         
         preview = df.head(5).to_dict(orient='records')
         for p in preview:
@@ -93,6 +98,7 @@ async def upload_file(file: UploadFile = File(...), demonstracao: bool = Form(Fa
             colunas_encontradas=metadata['colunas_encontradas'],
             preview=preview,
             warnings=warnings,
+            contatos_importados=None if contacts is None else len(contacts),
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Erro ao processar arquivo: {str(e)}")
@@ -261,3 +267,38 @@ async def analytics_alertas(
     )
     df = data_store.filter_data(**kwargs)
     return get_alertas(df)
+
+
+@app.get("/analytics/contatos")
+async def analytics_contatos(
+    estado: Optional[str] = None,
+    municipio: Optional[str] = None,
+    bairro: Optional[str] = None,
+    id_unidade: Optional[str] = None,
+    unidade: Optional[str] = None,
+    bimestre: Optional[str] = None,
+    forma_predominante: Optional[str] = None,
+    tem_menor_15: Optional[str] = None,
+    tem_grau_2: Optional[str] = None,
+    data_inicio: Optional[date] = None,
+    data_fim: Optional[date] = None,
+    classificacao: Optional[str] = None,
+):
+    """Contatos domiciliares do recorte. Separados dos casos; não alteram nenhum indicador de casos."""
+    if not data_store.has_data():
+        return {'disponivel': False}
+    kwargs = _build_filter_kwargs(
+        estado=estado, municipio=municipio, bairro=bairro, id_unidade=id_unidade, unidade=unidade,
+        bimestre=bimestre, forma_predominante=forma_predominante,
+        tem_menor_15=tem_menor_15, tem_grau_2=tem_grau_2,
+        data_inicio=data_inicio, data_fim=data_fim, classificacao=classificacao,
+    )
+    contacts, metadata = data_store.get_contacts()
+    if contacts is None:
+        return contact_summary(None, metadata, [])
+    case_filters = {key: value for key, value in kwargs.items() if key in CASE_FILTERS}
+    case_ids = None
+    if metadata.get('vinculo_verificavel') and case_filters:
+        case_ids = set(data_store.filter_data(**case_filters)['id_caso'].dropna())
+    contacts, not_applied = filter_contacts(contacts, kwargs, case_ids)
+    return contact_summary(contacts, metadata, not_applied)

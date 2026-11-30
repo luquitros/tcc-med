@@ -32,7 +32,22 @@ COLUMN_MAPPING = {
     'tem_casos': ['tem_casos', 'possui_casos'],
     'tem_menor_15': ['tem_menor_15', 'tem_menores_15', 'possui_menor_15'],
     'tem_grau_2': ['tem_grau_2', 'possui_grau_2', 'tem_grau_incap_2'],
+    # Identificador anonimizado do caso, usado para vincular os contatos domiciliares
+    'id_caso': ['id_caso', 'codigo_caso', 'cod_caso', 'caso_id'],
 }
+
+# Uma aba com esta coluna é de contatos e nunca é lida como aba de casos
+CONTACT_ID_VARIANTS = ['id_contato', 'codigo_contato', 'cod_contato', 'contato_id']
+
+
+def normalize_id(value):
+    """Identificador como texto; 101, 101.0 e '101' viram '101'. Vazio vira None."""
+    if value is None or (not isinstance(value, str) and pd.isna(value)):
+        return None
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    text = str(value).strip()
+    return text or None
 
 OPTIONAL_COLUMNS = {
     'faixa_etaria': ['faixa_etaria', 'faixa_etária', 'idade', 'fx_etaria'],
@@ -96,6 +111,8 @@ def read_data_sheet(contents: bytes) -> tuple[pd.DataFrame, str]:
         candidates = []
         for sheet_name in workbook.sheet_names:
             header = workbook.parse(sheet_name, nrows=0)
+            if find_column(header, CONTACT_ID_VARIANTS) is not None:
+                continue
             has_location = any(find_column(header, COLUMN_MAPPING[field]) is not None
                                for field in ('municipio', 'unidade'))
             has_cases = any(find_column(header, COLUMN_MAPPING[field]) is not None
@@ -176,7 +193,7 @@ def parse_excel(contents: bytes) -> tuple:
                      'menores_de_15', 'grau_incapacidade_2', 'id_unidade', 'unidade',
                      'bimestre_ordem', 'total_pb_mb', 'total_formas',
                      'forma_predominante', 'tem_casos', 'tem_menor_15', 'tem_grau_2',
-                     'latitude', 'longitude']:
+                     'latitude', 'longitude', 'id_caso']:
         if std_name not in mapped_df.columns:
             mapped_df[std_name] = np.nan
             
@@ -210,7 +227,8 @@ def parse_excel(contents: bytes) -> tuple:
                 raise ValueError(f'A coluna {num_col} deve conter números inteiros não negativos.')
             if num_col == 'casos_novos' and values.isna().any():
                 raise ValueError('A coluna casos_novos contém valores vazios ou inválidos.')
-            mapped_df[num_col] = values.fillna(0).astype(int)
+            # Neural Pura vazia permanece "não informada"; não vira zero
+            mapped_df[num_col] = values.astype('Int64') if num_col == 'neural_pura' else values.fillna(0).astype(int)
 
     for coordinate in ['latitude', 'longitude']:
         if coordinate in mapped_df.columns:
@@ -234,6 +252,7 @@ def parse_excel(contents: bytes) -> tuple:
             mapped_df[str_col] = mapped_df[str_col].apply(
                 lambda v: str(v).strip() if pd.notna(v) and str(v).strip() else None
             )
+    mapped_df['id_caso'] = mapped_df['id_caso'].apply(normalize_id)
 
     # Unifica as grafias de Neural Pura para o filtro de forma clínica
     mapped_df['forma_predominante'] = mapped_df['forma_predominante'].apply(

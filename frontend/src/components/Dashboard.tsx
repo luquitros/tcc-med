@@ -9,8 +9,9 @@ import { HeatMap } from './HeatMap';
 import { EpidemicAlertBanner } from './EpidemicAlertBanner';
 import { TerritoryOverview } from './TerritoryOverview';
 import { UnitPriorities } from './UnitPriorities';
-import { getResumo, getMapaData, getCasos, getAlertas, getDatasetStatus } from '../api/client';
-import { Filters as FiltersType, ResumoAnalytics, MapaPoint, CasoHanseniase, AlertaEpidemiologico, UnidadeOption } from '../types';
+import { ContactMonitoring } from './ContactMonitoring';
+import { getResumo, getMapaData, getCasos, getAlertas, getDatasetStatus, getContatos } from '../api/client';
+import { Filters as FiltersType, ResumoAnalytics, MapaPoint, CasoHanseniase, AlertaEpidemiologico, UnidadeOption, ContatosResumo, ContatoDomiciliar } from '../types';
 import { AlertCircle, Monitor, SlidersHorizontal, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -34,6 +35,7 @@ export const Dashboard: React.FC = () => {
   const [alertas, setAlertas] = useState<AlertaEpidemiologico[]>([]);
   const [loading, setLoading] = useState(true);
   const [filteredCases, setFilteredCases] = useState<CasoHanseniase[]>([]);
+  const [contatos, setContatos] = useState<ContatosResumo | null>(null);
   const [presenting, setPresenting] = useState(false);
   const [showFilters, setShowFilters] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -42,11 +44,12 @@ export const Dashboard: React.FC = () => {
 
   // Load all cases once (unfiltered) for filter dropdown options
   const [allCasos, setAllCasos] = useState<CasoHanseniase[]>([]);
+  const [allContacts, setAllContacts] = useState<ContatoDomiciliar[]>([]);
 
   useEffect(() => {
     let active = true;
-    Promise.all([getCasos(), getDatasetStatus()]).then(([data, status]) => {
-      if (active) { setAllCasos(data); setDataset(status); }
+    Promise.all([getCasos(), getDatasetStatus(), getContatos()]).then(([data, status, contacts]) => {
+      if (active) { setAllCasos(data); setDataset(status); setAllContacts(contacts.disponivel ? contacts.contatos : []); }
     }).catch(() => {});
     return () => { active = false; };
   }, [retry]);
@@ -96,8 +99,18 @@ export const Dashboard: React.FC = () => {
         unique.set(key, { id_unidade: caso.id_unidade, unidade: caso.unidade });
       }
     });
+    // UBS que só aparecem na aba de contatos também precisam estar no filtro
+    const names = new Set(Array.from(unique.values(), option => option.unidade));
+    allContacts.forEach((contact) => {
+      if (contact.unidade && !names.has(contact.unidade)
+        && (!filters.estado || contact.estado === filters.estado)
+        && (!filters.municipio || contact.municipio === filters.municipio)) {
+        names.add(contact.unidade);
+        unique.set(`contato-${contact.unidade}`, { unidade: contact.unidade });
+      }
+    });
     return Array.from(unique.values()).sort((a, b) => a.unidade.localeCompare(b.unidade));
-  }, [allCasos, filters.estado, filters.municipio]);
+  }, [allCasos, allContacts, filters.estado, filters.municipio]);
 
   // Fetch filtered data whenever filters change
   useEffect(() => {
@@ -113,11 +126,12 @@ export const Dashboard: React.FC = () => {
           Object.entries(filters).filter(([, v]) => v !== '')
         );
 
-        const [resumoData, mapData, alertasData, casesData] = await Promise.all([
+        const [resumoData, mapData, alertasData, casesData, contatosData] = await Promise.all([
           getResumo(activeFilters),
           getMapaData(activeFilters),
           getAlertas(activeFilters),
           getCasos(activeFilters),
+          getContatos(activeFilters),
         ]);
 
         if (!active) return;
@@ -125,6 +139,7 @@ export const Dashboard: React.FC = () => {
         setMapaData(mapData);
         setAlertas(alertasData);
         setFilteredCases(casesData);
+        setContatos(contatosData);
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Erro ao carregar dados.';
         if (active) setError(message);
@@ -173,7 +188,8 @@ export const Dashboard: React.FC = () => {
         <>
           {/* Map full width */}
           {resumo?.casos_novos === 0 && <div role="status" className="panel p-5 text-sm text-slate-500">Nenhum caso novo neste recorte. Ajuste ou limpe os filtros para explorar a base.</div>}
-          <UnitPriorities cases={filteredCases} onSelect={(unidade, municipio, estado) => setFilters(previous => ({ ...previous, unidade, municipio, estado, bairro: '' }))} />
+          <UnitPriorities cases={filteredCases} contacts={contatos}onSelect={(unidade, municipio, estado) => setFilters(previous => ({ ...previous, unidade, municipio, estado, bairro: '' }))} />
+          <ContactMonitoring data={contatos} selectedUnit={filters.unidade} onSelectUnit={(unidade, municipio, estado) => setFilters(previous => ({ ...previous, unidade, municipio, estado, bairro: '' }))} />
           {resumo && <TerritoryOverview cases={filteredCases} points={mapaData} summary={resumo} onSelect={(municipio, estado) => { setFilters(previous => ({ ...previous, municipio, estado, bairro: '', unidade: '' })); }} />}
           <HeatMap data={mapaData} totalCasos={resumo?.casos_novos ?? 0} />
 

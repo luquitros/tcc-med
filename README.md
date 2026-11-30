@@ -69,6 +69,34 @@ Registros sem localidade ou com datas inválidas são descartados e contabilizad
 
 Em bases agregadas, o filtro PB/MB fica desabilitado: selecionar uma classificação não permite atribuir corretamente os demais indicadores da mesma linha a ela. O gráfico continua mostrando as contagens PB/MB. Divergências entre PB + MB e casos novos são sinalizadas, preservando os números originais.
 
+### Contatos domiciliares
+
+A planilha pode ter uma aba **Contatos**, ao lado da aba de casos. Cada linha liga um contato a um caso. Contatos ficam separados: não entram em casos novos, mapa, gráficos nem sinais.
+
+Aba de casos (a mesma de antes), com uma coluna a mais:
+
+| Coluna | Uso |
+|---|---|
+| `id_caso` | Código anonimizado do caso. Cada linha identificada deve ter `casos_novos` = 1. |
+| `unidade`, `forma_predominante` e demais | Sem mudança. |
+
+Aba `Contatos`:
+
+| Coluna | Obrigatória | Uso |
+|---|---|---|
+| `id_contato` | Sim | Código anonimizado da pessoa. Identifica a aba como aba de contatos. |
+| `id_caso` | Sim | Caso ao qual o contato está vinculado. Vários contatos podem citar o mesmo caso. |
+| `unidade` | Recomendada | UBS responsável. Se vazia, usa a UBS do caso vinculado. |
+| `id_unidade`, `municipio`, `estado` | Não | Se vazios, vêm do caso vinculado. |
+| `situacao_avaliacao` | Recomendada | `Avaliado`/`Examinado`/`Sim` → avaliado; `Pendente`/`Não avaliado`/`Não`/`Agendado` → pendente. Vazio → sem informação. Outros textos → outra situação. |
+| `situacao_acompanhamento` | Não | Texto livre, exibido como informado. |
+
+Regras: o contato é contado por vínculo contato-caso, e o painel mostra também as pessoas distintas. Linhas repetidas do mesmo contato para o mesmo caso são removidas. Se as repetições divergem, a primeira é mantida e a importação avisa. Contatos sem `id_contato` ou `id_caso` são descartados. Colunas como nome, CPF, CNS, telefone e endereço são ignoradas. Códigos com formato de CPF ou CNS fazem a importação ser recusada. Planilhas sem a aba de contatos continuam funcionando.
+
+A fila de UBS mostra casos novos, casos de Neural Pura, contatos identificados e contatos pendentes. Os dois critérios de ordenação não mudaram: Neural Pura e contatos não entram na ordem. Dado não informado aparece como “—”.
+
+O recorte por UBS e localidade usa a UBS do contato. Os recortes por forma clínica, período, bairro e sinais usam o caso vinculado e exigem `id_caso` na aba de casos.
+
 ## Mapa e indicadores
 
 - Altura explícita e observação de redimensionamento corrigem o mapa vazio e mantêm o Leaflet sincronizado com o layout.

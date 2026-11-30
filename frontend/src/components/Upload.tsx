@@ -85,6 +85,7 @@ export const Upload = () => {
             <h3 className="font-semibold text-slate-800">Pronto para explorar</h3>
             <p className="mt-2 break-all text-xs text-slate-500">{filename}</p>
             <p className="mt-3 text-sm text-teal-800">{result.registros_validos} de {result.total_registros} registros importados</p>
+            {result.contatos_importados != null && <p className="mt-1 text-sm text-teal-800">{result.contatos_importados} contatos domiciliares vinculados, separados dos casos</p>}
             {result.warnings?.map(warning => <p key={warning} className="mt-2 text-xs text-amber-900">{warning}</p>)}
             <button className="button-primary mt-5 w-full" onClick={() => navigate('/dashboard')}>Explorar painel <ArrowRight size={16} /></button>
             <button className="mt-4 text-xs font-medium text-teal-800 underline" onClick={() => { setResult(null); setFilename(''); }}>Importar outra planilha</button>

@@ -34,6 +34,7 @@ class CasoHanseniase(BaseModel):
     tem_grau_2: Optional[bool] = None
     latitude: Optional[float] = None
     longitude: Optional[float] = None
+    id_caso: Optional[str] = None
 
 class UploadResponse(BaseModel):
     success: bool
@@ -43,6 +44,7 @@ class UploadResponse(BaseModel):
     colunas_encontradas: List[str]
     preview: List[dict]
     warnings: List[str] = []
+    contatos_importados: Optional[int] = None
 
 class ResumoAnalytics(BaseModel):
     total_casos: int

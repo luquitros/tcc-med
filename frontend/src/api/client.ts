@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { CasoHanseniase, Filters, MapaPoint, ResumoAnalytics, UploadResponse, AlertaEpidemiologico, UnidadeOption } from '../types';
+import { CasoHanseniase, Filters, MapaPoint, ResumoAnalytics, UploadResponse, AlertaEpidemiologico, UnidadeOption, ContatosResumo } from '../types';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
@@ -55,7 +55,12 @@ export const getAlertas = async (filters?: Partial<Filters>): Promise<AlertaEpid
   return response.data;
 };
 
-export const getBairros = async (filters?: { estado?: string; municipio?: string }): Promise<string[]> => {
+export const getContatos = async (filters?: Partial<Filters>): Promise<ContatosResumo> => {
+  const response = await api.get('/analytics/contatos', { params: filters });
+  return response.data;
+};
+
+export const getBairros =async (filters?: { estado?: string; municipio?: string }): Promise<string[]> => {
   const response = await api.get('/bairros', { params: filters });
   return response.data;
 };
