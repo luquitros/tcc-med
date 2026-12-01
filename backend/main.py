@@ -14,11 +14,21 @@ from services.geocoding import enrich_dataframe
 from services.analytics import get_resumo, get_mapa_data, get_alertas
 from services.contacts import CASE_FILTERS, case_id_warnings, contact_summary, filter_contacts, parse_contacts
 
+DEFAULT_ORIGINS = [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'https://dashboards-7st.pages.dev',
+]
+
 app = FastAPI(title="Painel Hansen\u00edase API")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv('CORS_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173').split(','),
+    allow_origins=[
+        origin.strip().rstrip('/')
+        for origin in os.getenv('CORS_ORIGINS', '').split(',') + DEFAULT_ORIGINS
+        if origin.strip()
+    ],
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
