@@ -1,6 +1,6 @@
 # Vigia Saúde
 
-Protótipo para hackathon de saúde que transforma planilhas de hanseníase em mapas, gráficos e indicadores exploratórios para apoiar a análise territorial.
+Painel desenvolvido como Trabalho de Conclusão de Curso (TCC). Transforma planilhas de notificações de hanseníase em mapas, gráficos e indicadores exploratórios, para apoiar a leitura territorial pelas equipes de vigilância.
 
 ## Executar
 
@@ -46,11 +46,13 @@ A leitura territorial mostra a concentração nas três localidades com maior vo
 
 Roteiro para a banca: apresentar a base → comparar UBS e explicar o critério → analisar uma unidade → explorar o mapa e os períodos → limpar o recorte → mostrar lacunas de localização. Para justificar decisões de recursos, a gestão ainda precisa considerar capacidade das equipes, população atendida e validação dos registros.
 
-Verificação desta atualização: TypeScript, build de produção e renderização estática com cenários de agregação, localidades homônimas em UFs distintas, cobertura parcial, base vazia e unidades ausentes. A interação e o layout em navegador continuam pendentes de validação manual.
+Esta parte do painel foi verificada com TypeScript, build de produção e renderização estática, nos cenários de agregação, localidades homônimas em UFs distintas, cobertura parcial, base vazia e unidades ausentes. A interação e o layout em navegador continuam pendentes de validação manual.
 
 Aceita `.xlsx` e `.xls`, até 10 MB. Arquivos XLS dependem de `xlrd`, incluído em `requirements.txt`. Use dados agregados sem identificadores pessoais.
 
-Em arquivos com várias abas, a importação identifica as abas com município ou unidade e contagens de casos. Prioriza uma aba com latitude e longitude; em caso de empate, usa a primeira na ordem do arquivo. O nome da aba escolhida aparece nas observações da importação. As outras abas não são somadas, evitando duplicação entre dados originais, dados preparados e indicadores. No arquivo do hackathon, isso seleciona **Dados Leaflet** em vez de **Dados Originais**. Quando só existe unidade, ela é usada como localidade e as coordenadas fornecidas posicionam o ponto.
+O arquivo `exemplos/planilha-exemplo-completa.xlsx` traz dados sintéticos com todas as colunas descritas abaixo, incluindo a aba de contatos. Ele é gerado por `backend/gerar_planilha_exemplo.py` e serve de modelo para montar a planilha.
+
+Em arquivos com várias abas, a importação identifica as abas com município ou unidade e contagens de casos. Prioriza uma aba com latitude e longitude; em caso de empate, usa a primeira na ordem do arquivo. O nome da aba escolhida aparece nas observações da importação. As outras abas não são somadas, evitando duplicação entre dados originais, dados preparados e indicadores. Na planilha usada neste trabalho, isso seleciona **Dados Leaflet** em vez de **Dados Originais**. Quando só existe unidade, ela é usada como localidade e as coordenadas fornecidas posicionam o ponto.
 
 | Campo | Uso |
 |---|---|
@@ -128,7 +130,9 @@ Referências para validação técnica e epidemiológica: [Leaflet: dimensão do
 - `backend/services/excel_parser.py`: normalização e validação.
 - `backend/services/geocoding.py`: resolução local de coordenadas.
 - `backend/services/analytics.py`: agregações e sinais exploratórios.
+- `backend/services/contacts.py`: aba de contatos, vínculo com os casos e indicadores.
 - `backend/services/data_store.py`: armazenamento compartilhado em memória.
+- `backend/gerar_planilha_exemplo.py`: gera a planilha de exemplo com dados sintéticos.
 
 O frontend usa `/api` por padrão, encaminhado pelo Vite para `http://127.0.0.1:8000`. Isso cobre todos os endpoints, inclusive bairros, unidades e demonstração. Para outro destino, copie `frontend/.env.example` para `.env.local` e configure `VITE_API_URL` antes de iniciar ou compilar.
 
@@ -155,14 +159,14 @@ npm run typecheck
 npm run build
 ```
 
-O projeto não possui suíte automatizada ou ESLint configurado. O comando anterior de lint chamava uma dependência inexistente e foi substituído por `typecheck`. As alterações foram verificadas com compilação e verificações de integração em uma instância local isolada.
+O projeto não possui suíte automatizada nem ESLint configurado. As alterações são verificadas com compilação e com testes de integração em uma instância local isolada.
 
-A inspeção visual em navegador não foi executada nesta sessão porque a ferramenta de navegação não encontrou um navegador disponível. O roteiro abaixo cobre essa verificação pendente. O suporte XLS foi declarado nas dependências; a integração foi exercitada com XLSX.
+A inspeção visual em navegador é manual; o roteiro abaixo cobre essa verificação. O suporte a XLS está declarado nas dependências, mas a integração foi exercitada com XLSX.
 
 Roteiro manual: importar demonstração, abrir mapa, consultar ponto, alternar calor, centralizar, filtrar município, limpar filtros, experimentar um recorte vazio, importar arquivo inválido e conferir a preservação da base. Repetir em tela estreita e após redimensionar a janela.
 
 ## Limites antes de um piloto real
 
-Este é um protótipo de demonstração. A base é compartilhada, sem autenticação, e desaparece ao reiniciar o processo. Não execute múltiplos workers com armazenamento em memória. O mapa de fundo depende de acesso à internet (OpenStreetMap); coordenadas e contagens não são enviadas a um serviço de geocodificação.
+Este é um protótipo acadêmico. A base é compartilhada, sem autenticação, e desaparece ao reiniciar o processo. Não execute múltiplos workers com armazenamento em memória. O mapa de fundo depende de acesso à internet (OpenStreetMap); coordenadas e contagens não são enviadas a um serviço de geocodificação.
 
 Para um piloto: autenticação e autorização, isolamento por organização, banco de dados, trilha de auditoria, governança dos dados de saúde, referência geográfica revisada, testes automatizados e validação dos indicadores com a equipe responsável.
