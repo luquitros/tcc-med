@@ -311,4 +311,6 @@ async def analytics_contatos(
     if metadata.get('vinculo_verificavel') and case_filters:
         case_ids = set(data_store.filter_data(**case_filters)['id_caso'].dropna())
     contacts, not_applied = filter_contacts(contacts, kwargs, case_ids)
-    return contact_summary(contacts, metadata, not_applied)
+    # Casos do mesmo recorte, usados apenas para a comparação por período (não somam com contatos)
+    return contact_summary(contacts, metadata, not_applied,
+                           cases_in_scope=data_store.filter_data(**kwargs), all_cases=data_store.get_data())

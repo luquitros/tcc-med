@@ -10,6 +10,7 @@ import { EpidemicAlertBanner } from './EpidemicAlertBanner';
 import { TerritoryOverview } from './TerritoryOverview';
 import { UnitPriorities } from './UnitPriorities';
 import { ContactMonitoring } from './ContactMonitoring';
+import { CasesContactsCharts } from './CasesContactsCharts';
 import { getResumo, getMapaData, getCasos, getAlertas, getDatasetStatus, getContatos } from '../api/client';
 import { Filters as FiltersType, ResumoAnalytics, MapaPoint, CasoHanseniase, AlertaEpidemiologico, UnidadeOption, ContatosResumo, ContatoDomiciliar } from '../types';
 import { AlertCircle, Monitor, SlidersHorizontal, X } from 'lucide-react';
@@ -188,12 +189,13 @@ export const Dashboard: React.FC = () => {
         <>
           {/* Map full width */}
           {resumo?.casos_novos === 0 && <div role="status" className="panel p-5 text-sm text-slate-500">Nenhum caso novo neste recorte. Ajuste ou limpe os filtros para explorar a base.</div>}
-          <UnitPriorities cases={filteredCases} contacts={contatos}onSelect={(unidade, municipio, estado) => setFilters(previous => ({ ...previous, unidade, municipio, estado, bairro: '' }))} />
+          <UnitPriorities cases={filteredCases} contacts={contatos} onSelect={(unidade, municipio, estado) => setFilters(previous => ({ ...previous, unidade, municipio, estado, bairro: '' }))} />
           <ContactMonitoring data={contatos} selectedUnit={filters.unidade} onSelectUnit={(unidade, municipio, estado) => setFilters(previous => ({ ...previous, unidade, municipio, estado, bairro: '' }))} />
           {resumo && <TerritoryOverview cases={filteredCases} points={mapaData} summary={resumo} onSelect={(municipio, estado) => { setFilters(previous => ({ ...previous, municipio, estado, bairro: '', unidade: '' })); }} />}
           <HeatMap data={mapaData} totalCasos={resumo?.casos_novos ?? 0} />
 
-          {/* Charts row */}
+          {/* Gráficos: casos novos e, em seguida, a comparação com os contatos */}
+          <div className="pt-2"><p className="eyebrow mb-1">Gráficos</p><h2 className="section-title">Casos novos e contatos</h2></div>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <div className="lg:col-span-2">
               <TimeSeriesChart data={resumo?.evolucao_mensal || []} />
@@ -202,6 +204,9 @@ export const Dashboard: React.FC = () => {
               <ClassificationPie data={resumo?.distribuicao_classificacao || {}} />
             </div>
           </div>
+
+          <CasesContactsCharts casosNovos={resumo?.casos_novos ?? 0} cases={filteredCases} contacts={contatos} selectedUnit={filters.unidade}
+            onSelectUnit={(unidade, municipio, estado) => setFilters(previous => ({ ...previous, unidade, municipio, estado, bairro: '' }))} />
 
           <ClinicalFormsChart cases={filteredCases} />
 

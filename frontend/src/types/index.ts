@@ -59,6 +59,14 @@ export interface ContatosPorUnidade {
   sem_informacao: number;
 }
 
+export interface ComparativoPeriodo {
+  periodo: string;
+  casos_novos: number;
+  contatos: number;
+  avaliados: number;
+  pendentes: number;
+}
+
 export type ContatosResumo =
   | { disponivel: false }
   | {
@@ -77,6 +85,9 @@ export type ContatosResumo =
     por_unidade: ContatosPorUnidade[];
     acompanhamento: Record<string, number>;
     filtros_nao_aplicados: string[];
+    /** Casos novos e contatos do recorte por mês de notificação do caso; null sem vínculo verificável */
+    comparativo_periodo: ComparativoPeriodo[] | null;
+    contatos_sem_periodo: number;
     contatos: ContatoDomiciliar[];
   };
 

@@ -8,6 +8,11 @@ LIMIAR_ALTA_CARGA_MB = 0.60
 LIMIAR_CLUSTER_GEOGRAFICO = 0.40
 
 
+def period_label(period) -> str:
+    """Rótulo do mês exibido nos gráficos. O ano 2000 marca bimestres sem ano informado."""
+    return str(period) if period.year != 2000 else f"{(period.month - 1) // 2 + 1}º bim. (ano NI)"
+
+
 def get_resumo(df: pd.DataFrame) -> dict:
     if df.empty:
         return {
@@ -45,7 +50,7 @@ def get_resumo(df: pd.DataFrame) -> dict:
         "municipios_afetados": int((localities > 0).sum()),
         "variacao_percentual": variation,
         "evolucao_mensal": [
-            {"periodo": str(period) if period.year != 2000 else f"{(period.month - 1) // 2 + 1}º bim. (ano NI)", "casos": int(count)}
+            {"periodo": period_label(period), "casos": int(count)}
             for period, count in monthly.items()
         ],
         "distribuicao_classificacao": distribution,

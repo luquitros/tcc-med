@@ -93,7 +93,15 @@ Aba `Contatos`:
 
 Regras: o contato é contado por vínculo contato-caso, e o painel mostra também as pessoas distintas. Linhas repetidas do mesmo contato para o mesmo caso são removidas. Se as repetições divergem, a primeira é mantida e a importação avisa. Contatos sem `id_contato` ou `id_caso` são descartados. Colunas como nome, CPF, CNS, telefone e endereço são ignoradas. Códigos com formato de CPF ou CNS fazem a importação ser recusada. Planilhas sem a aba de contatos continuam funcionando.
 
-A fila de UBS mostra casos novos, casos de Neural Pura, contatos identificados e contatos pendentes. Os dois critérios de ordenação não mudaram: Neural Pura e contatos não entram na ordem. Dado não informado aparece como “—”.
+A fila de UBS mostra, em cada quadro, casos novos, casos de Neural Pura, contatos identificados, contatos investigados (avaliados, com o percentual da UBS) e contatos pendentes. As três UBS com mais contatos recebem o selo “1º/2º/3º em contatos”, e o quadro informa a posição de cada UBS. Há um terceiro critério de ordenação, **Mais contatos identificados** (desempate por casos novos), disponível só quando a planilha tem aba de contatos. Nos dois critérios originais, Neural Pura e contatos continuam fora da ordem. Dado não informado aparece como “—”.
+
+A seção de contatos destaca as três UBS com mais contatos (clique para analisar a unidade). Na área final de gráficos, **Casos novos e contatos** mostra lado a lado, sem somar:
+
+- indicadores do recorte: casos novos, contatos identificados (e pessoas distintas), contatos investigados (situação `avaliado`) e a UBS com mais contatos;
+- barras agrupadas por período, casos novos × contatos, com visão acumulada. O contato é contado no mês de notificação do caso vinculado; contatos sem caso correspondente ficam fora do gráfico e são informados. Sem `id_caso` na aba de casos, esse gráfico não é exibido;
+- barras por UBS ordenadas por contatos, em duas visões: casos novos × contatos e situação da investigação (avaliados, pendentes, sem informação). UBS com casos e sem contatos aparecem com zero contatos. Uma tabela traz os mesmos dados e a razão contatos/caso por UBS, apenas para comparação entre unidades.
+
+`/analytics/contatos` devolve essa série em `comparativo_periodo` (`periodo`, `casos_novos`, `contatos`, `avaliados`, `pendentes`) e o número de `contatos_sem_periodo`.
 
 O recorte por UBS e localidade usa a UBS do contato. Os recortes por forma clínica, período, bairro e sinais usam o caso vinculado e exigem `id_caso` na aba de casos.
 

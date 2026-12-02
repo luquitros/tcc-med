@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react';
-import { AlertCircle, ArrowUpRight, CheckCircle2, CircleDot, Clock, HelpCircle, Search, Users } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, CheckCircle2, CircleDot, Clock, HelpCircle, Search, Trophy, Users } from 'lucide-react';
 import { ContatosResumo, SituacaoAvaliacao } from '../types';
+import { number, share } from '../utils/format';
 
-const number = (value: number) => value.toLocaleString('pt-BR');
-const share = (part: number, total: number) => total ? `${(part / total * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '—';
 
 const STATUS: Record<SituacaoAvaliacao, { label: string; badge: string; icon: typeof Clock; iconColor: string }> = {
   avaliado: { label: 'Avaliado', badge: 'border-teal-200 bg-teal-50 text-teal-800', icon: CheckCircle2, iconColor: 'text-teal-700' },
@@ -57,7 +56,7 @@ export function ContactMonitoring({ data, selectedUnit, onSelectUnit }: {
   const noStatus = unknown(data.total, data.sem_informacao);
   const tiles: { label: string; value: number | null; detail: string; icon: typeof Clock; iconColor: string }[] = [
     { label: 'Contatos identificados', value: data.total, detail: `${number(data.pessoas_distintas)} pessoas distintas · ${number(data.casos_com_contatos)} casos com contatos`, icon: Users, iconColor: 'text-teal-700' },
-    { label: 'Avaliados', value: noStatus ? null : data.avaliados, detail: noStatus ? 'Avaliação não informada' : `${share(data.avaliados, data.total)} dos contatos do recorte`, icon: STATUS.avaliado.icon, iconColor: STATUS.avaliado.iconColor },
+    { label: 'Investigados (avaliados)', value: noStatus ? null : data.avaliados, detail: noStatus ? 'Avaliação não informada' : `${share(data.avaliados, data.total)} dos contatos do recorte`, icon: STATUS.avaliado.icon, iconColor: STATUS.avaliado.iconColor },
     { label: 'Pendentes de avaliação', value: noStatus ? null : data.pendentes, detail: noStatus ? 'Avaliação não informada' : `${share(data.pendentes, data.total)} dos contatos do recorte`, icon: STATUS.pendente.icon, iconColor: STATUS.pendente.iconColor },
     { label: 'Sem informação ou outra situação', value: data.sem_informacao + data.outra_situacao, detail: `${number(data.sem_informacao)} sem informação · ${number(data.outra_situacao)} outra situação. Não contam como avaliados nem pendentes.`, icon: STATUS.sem_informacao.icon, iconColor: STATUS.sem_informacao.iconColor },
   ];
@@ -66,6 +65,8 @@ export function ContactMonitoring({ data, selectedUnit, onSelectUnit }: {
     data.caso_nao_encontrado > 0 && `${number(data.caso_nao_encontrado)} contatos citam um caso que não existe na aba de casos.`,
     !data.avaliacao_disponivel && 'A aba de contatos não informa a situação da avaliação.',
   ].filter((note): note is string => Boolean(note));
+  // por_unidade já vem ordenado por total de contatos (desc.); só UBS identificadas entram no destaque
+  const top = data.por_unidade.filter(unit => unit.unidade && unit.total > 0).slice(0, 3);
   const units = showAllUnits ? data.por_unidade : data.por_unidade.slice(0, 5);
   const visibleContacts = showAllContacts ? matches : matches.slice(0, 10);
   const followUp = Object.entries(data.acompanhamento).sort((a, b) => b[1] - a[1]);
@@ -80,6 +81,15 @@ export function ContactMonitoring({ data, selectedUnit, onSelectUnit }: {
         <p className="mt-1 text-xs leading-relaxed text-slate-500">{tile.detail}</p>
       </div>)}
     </div>
+
+    {top.length > 0 && <div className="mx-5 mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-xs text-slate-700 sm:mx-6">
+      <span className="flex items-center gap-1.5 font-semibold text-indigo-900"><Trophy size={14} aria-hidden="true" />UBS com mais contatos:</span>
+      {top.map((unit, index) => <button key={JSON.stringify([unit.unidade, unit.municipio, unit.estado])} disabled={unit.unidade === selectedUnit}
+        className="rounded-full border border-indigo-200 bg-white px-3 py-1 font-medium text-slate-700 hover:border-indigo-400 disabled:cursor-default disabled:hover:border-indigo-200"
+        onClick={() => onSelectUnit(unit.unidade ?? '', unit.municipio ?? '', unit.estado ?? '')}>
+        {index + 1}º {unit.unidade} · <span className="tabular-nums">{number(unit.total)}</span> <span className="text-slate-500">({share(unit.total, data.total)})</span>
+      </button>)}
+    </div>}
 
     {notes.length > 0 && <ul className="mx-5 mt-4 space-y-1 rounded-xl bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900 sm:mx-6">{notes.map(note => <li key={note} className="flex gap-2"><AlertCircle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />{note}</li>)}</ul>}
 

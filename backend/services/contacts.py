@@ -257,9 +257,45 @@ def filter_contacts(contacts: pd.DataFrame, filters: dict, filtered_case_ids) ->
     return contacts[contacts['id_caso'].isin(filtered_case_ids)], []
 
 
-def contact_summary(contacts: pd.DataFrame | None, metadata: dict, not_applied: list[str]) -> dict:
+def period_comparison(cases_in_scope: pd.DataFrame, all_cases: pd.DataFrame,
+                      contacts: pd.DataFrame, linkable: bool) -> tuple[list[dict] | None, int]:
+    """Casos novos e contatos do recorte, mês a mês, para comparação lado a lado.
+
+    O contato não tem data própria: entra no mês de notificação do caso vinculado.
+    Retorna (série, contatos sem período). A série é None quando a base não permite o vínculo.
+    """
+    if not linkable:
+        return None, len(contacts)
+    case_months = pd.Series(dtype='int64')
+    if not cases_in_scope.empty:
+        case_months = cases_in_scope.groupby(cases_in_scope['data_notificacao'].dt.to_period('M'))['casos_novos'].sum()
+    case_dates = all_cases.dropna(subset=['id_caso']).groupby('id_caso')['data_notificacao'].min()
+    months = pd.to_datetime(contacts['id_caso'].map(case_dates)).dt.to_period('M')
+    dated = contacts.assign(mes=months)[months.notna()]
+    contact_months = dated.groupby('mes').size()
+    evaluated_months = dated[dated['avaliacao'] == 'avaliado'].groupby('mes').size()
+    pending_months = dated[dated['avaliacao'] == 'pendente'].groupby('mes').size()
+
+    from services.analytics import period_label
+    periods = sorted(set(case_months.index) | set(contact_months.index))
+    series = [{
+        'periodo': period_label(period),
+        'casos_novos': int(case_months.get(period, 0)),
+        'contatos': int(contact_months.get(period, 0)),
+        'avaliados': int(evaluated_months.get(period, 0)),
+        'pendentes': int(pending_months.get(period, 0)),
+    } for period in periods]
+    return series, int(months.isna().sum())
+
+
+def contact_summary(contacts: pd.DataFrame | None, metadata: dict, not_applied: list[str],
+                    cases_in_scope: pd.DataFrame | None = None, all_cases: pd.DataFrame | None = None) -> dict:
     if contacts is None or not metadata.get('disponivel'):
         return {'disponivel': False}
+    series, undated = None, len(contacts)
+    if cases_in_scope is not None and all_cases is not None:
+        series, undated = period_comparison(cases_in_scope, all_cases, contacts,
+                                            metadata.get('vinculo_verificavel', False))
     counts = contacts['avaliacao'].value_counts()
     units = []
     if not contacts.empty:
@@ -296,5 +332,7 @@ def contact_summary(contacts: pd.DataFrame | None, metadata: dict, not_applied: 
         'por_unidade': units,
         'acompanhamento': follow_up,
         'filtros_nao_aplicados': not_applied,
+        'comparativo_periodo': series,
+        'contatos_sem_periodo': undated,
         'contatos': records.astype(object).where(records.notna(), None).to_dict(orient='records'),
     }
