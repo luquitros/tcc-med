@@ -75,9 +75,9 @@ export function CasesContactsCharts({ casosNovos, cases, contacts, selectedUnit,
       const key = unitKey(item.unidade, item.municipio, item.estado);
       const unit = rows.get(key) ?? empty(item.unidade, item.municipio ?? '', item.estado ?? '');
       Object.assign(unit, {
-        contatos: item.total, avaliados: item.avaliados ?? 0, pendentes: item.pendentes ?? 0,
-        semInfo: (item.sem_informacao ?? 0) + (item.outra_situacao ?? 0),
-        statusKnown: Boolean(data?.avaliacao_disponivel) && item.sem_informacao !== null && item.sem_informacao < item.total,
+        contatos: item.total, avaliados: item.avaliados, pendentes: item.pendentes,
+        semInfo: item.sem_informacao + item.outra_situacao,
+        statusKnown: Boolean(data?.avaliacao_disponivel) && item.sem_informacao < item.total,
       });
       rows.set(key, unit);
     });
@@ -88,10 +88,10 @@ export function CasesContactsCharts({ casosNovos, cases, contacts, selectedUnit,
 
   const series = useMemo(() => {
     if (!data?.comparativo_periodo) return [];
-    let casos = 0; let contatos = 0;
+    let casos = 0; let contatos = 0; let avaliados = 0;
     return data.comparativo_periodo.map(row => {
-      casos += row.casos_novos; contatos += row.contatos;
-      return cumulative ? { periodo: row.periodo, casos_novos: casos, contatos } : row;
+      casos += row.casos_novos; contatos += row.contatos; avaliados += row.avaliados;
+      return cumulative ? { periodo: row.periodo, casos_novos: casos, contatos, avaliados } : row;
     });
   }, [data, cumulative]);
 
@@ -108,10 +108,7 @@ export function CasesContactsCharts({ casosNovos, cases, contacts, selectedUnit,
     </section>;
   }
 
-  const aggregate = data.modo === 'agregado';
-  // Sem situação de avaliação, a visão "Investigação" não tem o que mostrar
-  const unitChartView = aggregate ? 'comparar' : unitView;
-  const statusKnown = data.avaliacao_disponivel && data.sem_informacao !== null && data.sem_informacao < data.total;
+  const statusKnown = data.avaliacao_disponivel && data.sem_informacao < data.total;
   const leader = units.find(unit => unit.contatos > 0);
   const tied = leader ? units.filter(unit => unit.contatos === leader.contatos).length : 0;
   const withoutUnit = data.por_unidade.filter(item => !item.unidade).reduce((sum, item) => sum + item.total, 0);
@@ -133,7 +130,7 @@ export function CasesContactsCharts({ casosNovos, cases, contacts, selectedUnit,
         <dt>Contatos identificados</dt><dd className="text-right font-semibold tabular-nums">{number(unit.contatos)}</dd>
         <dt>Investigados (avaliados)</dt><dd className="text-right tabular-nums">{unit.statusKnown ? `${number(unit.avaliados)} (${share(unit.avaliados, unit.contatos)})` : '—'}</dd>
         <dt>Pendentes</dt><dd className="text-right tabular-nums">{unit.statusKnown ? number(unit.pendentes) : '—'}</dd>
-        <dt>Sem inf. / outra</dt><dd className="text-right tabular-nums">{aggregate ? '—' : number(unit.semInfo)}</dd>
+        <dt>Sem inf. / outra</dt><dd className="text-right tabular-nums">{number(unit.semInfo)}</dd>
       </dl>
       {unit.unidade !== selectedUnit && <p className="mt-1.5 text-[11px] text-teal-700">Clique para analisar esta UBS</p>}
     </div>;
@@ -145,9 +142,9 @@ export function CasesContactsCharts({ casosNovos, cases, contacts, selectedUnit,
     <div className="grid gap-4 px-5 sm:grid-cols-2 sm:px-6 xl:grid-cols-4">
       <Tile label="Casos novos" swatch={COLOR.casos} icon={CalendarRange} value={number(casosNovos)} detail="Diagnósticos no recorte." />
       <Tile label="Contatos identificados" swatch={COLOR.contatos} icon={Users} value={number(data.total)}
-        detail={aggregate ? 'Total informado na coluna de contatos da planilha; não identifica pessoas.' : `${number(data.pessoas_distintas ?? 0)} pessoas distintas · ${ratio(data.total, data.casos_com_contatos ?? 0)} contatos por caso com contatos registrados.`} />
-      <Tile label="Contatos investigados" swatch={COLOR.avaliados} icon={Users} value={statusKnown ? number(data.avaliados ?? 0) : '—'}
-        detail={statusKnown ? `${share(data.avaliados ?? 0, data.total)} dos contatos identificados foram avaliados · ${number(data.pendentes ?? 0)} pendentes.` : aggregate ? 'Sem a aba Contatos, a planilha não informa quais contatos já foram avaliados.' : 'A situação da avaliação não está informada na base.'} />
+        detail={`${number(data.pessoas_distintas)} pessoas distintas · ${ratio(data.total, data.casos_com_contatos)} contatos por caso com contatos registrados.`} />
+      <Tile label="Contatos investigados" swatch={COLOR.avaliados} icon={Users} value={statusKnown ? number(data.avaliados) : '—'}
+        detail={statusKnown ? `${share(data.avaliados, data.total)} dos contatos identificados foram avaliados · ${number(data.pendentes)} pendentes.` : 'A situação da avaliação não está informada na base.'} />
       <Tile label="UBS com mais contatos" icon={Trophy} value={leader ? leader.unidade : '—'}
         detail={leader ? `${number(leader.contatos)} contatos (${share(leader.contatos, data.total)} do recorte)${tied > 1 ? ` · empate com ${tied - 1} UBS` : ''}.` : 'Nenhum contato com UBS informada.'} />
     </div>
@@ -185,11 +182,11 @@ export function CasesContactsCharts({ casosNovos, cases, contacts, selectedUnit,
       {/* Contatos por UBS */}
       <div className="flex min-w-0 flex-col border-t border-slate-100 p-5 sm:p-6 xl:border-t-0">
         <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-          <div><p className="eyebrow mb-1">Distribuição territorial</p><h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-700"><Building2 size={15} className="text-slate-400" aria-hidden="true" />{unitChartView === 'comparar' ? 'Casos novos e contatos por UBS' : 'Situação da investigação dos contatos por UBS'}</h3></div>
-          {!aggregate && <Toggle label="Visualização por UBS" value={unitView} onChange={setUnitView}
-            options={[{ value: 'comparar', label: 'Casos × contatos' }, { value: 'situacao', label: 'Investigação' }]} />}
+          <div><p className="eyebrow mb-1">Distribuição territorial</p><h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-700"><Building2 size={15} className="text-slate-400" aria-hidden="true" />{unitView === 'comparar' ? 'Casos novos e contatos por UBS' : 'Situação da investigação dos contatos por UBS'}</h3></div>
+          <Toggle label="Visualização por UBS" value={unitView} onChange={setUnitView}
+            options={[{ value: 'comparar', label: 'Casos × contatos' }, { value: 'situacao', label: 'Investigação' }]} />
         </div>
-        <Legend items={unitChartView === 'comparar'
+        <Legend items={unitView === 'comparar'
           ? [{ label: 'Casos novos', color: COLOR.casos }, { label: 'Contatos identificados', color: COLOR.contatos }]
           : [{ label: 'Investigados (avaliados)', color: COLOR.avaliados }, { label: 'Pendentes', color: COLOR.pendentes }, { label: 'Sem informação / outra', color: COLOR.semInfo }]} />
         {!units.length
@@ -209,7 +206,7 @@ export function CasesContactsCharts({ casosNovos, cases, contacts, selectedUnit,
                       </Text>;
                     }} />
                   <Tooltip cursor={{ fill: '#f8fafc' }} content={unitTooltip} />
-                  {unitChartView === 'comparar' ? <>
+                  {unitView === 'comparar' ? <>
                     <Bar dataKey="casos" name="Casos novos" fill={COLOR.casos} radius={[0, 4, 4, 0]} maxBarSize={14} isAnimationActive={false} className="cursor-pointer" onClick={(entry: { payload?: UnitRow }) => selectUnit(entry.payload)} />
                     <Bar dataKey="contatos" name="Contatos identificados" fill={COLOR.contatos} radius={[0, 4, 4, 0]} maxBarSize={14} isAnimationActive={false} className="cursor-pointer" onClick={(entry: { payload?: UnitRow }) => selectUnit(entry.payload)} />
                   </> : <>
@@ -222,7 +219,7 @@ export function CasesContactsCharts({ casosNovos, cases, contacts, selectedUnit,
             </div>
           </div>}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs leading-relaxed text-slate-500">
-          <p className="max-w-xl">Ordem: contatos identificados (desempate por casos novos). Clique em uma barra para analisar a UBS.{casesWithoutContacts > 0 && (casesWithoutContacts === 1 ? ' 1 UBS com casos novos não tem contatos registrados.' : ` ${casesWithoutContacts} UBS com casos novos não têm contatos registrados.`)}{withoutUnit > 0 && (withoutUnit === 1 ? ' 1 contato sem UBS informada não aparece aqui.' : ` ${number(withoutUnit)} contatos sem UBS informada não aparecem aqui.`)}{unitChartView === 'situacao' && !data.avaliacao_disponivel && ' A base não informa a situação da avaliação.'}{aggregate && ' A planilha informa só o total de contatos, sem a situação da investigação.'}</p>
+          <p className="max-w-xl">Ordem: contatos identificados (desempate por casos novos). Clique em uma barra para analisar a UBS.{casesWithoutContacts > 0 && (casesWithoutContacts === 1 ? ' 1 UBS com casos novos não tem contatos registrados.' : ` ${casesWithoutContacts} UBS com casos novos não têm contatos registrados.`)}{withoutUnit > 0 && (withoutUnit === 1 ? ' 1 contato sem UBS informada não aparece aqui.' : ` ${number(withoutUnit)} contatos sem UBS informada não aparecem aqui.`)}{unitView === 'situacao' && !data.avaliacao_disponivel && ' A base não informa a situação da avaliação.'}</p>
           {units.length > 10 && <button className="button-secondary" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? 'Mostrar 10 UBS' : `Ver todas as ${units.length} UBS`}</button>}
         </div>
       </div>
@@ -241,7 +238,7 @@ export function CasesContactsCharts({ casosNovos, cases, contacts, selectedUnit,
             <td className="px-3 py-2 text-right tabular-nums text-slate-600">{ratio(unit.contatos, unit.casos)}</td>
             <td className="px-3 py-2 text-right tabular-nums text-slate-600">{unit.statusKnown ? `${number(unit.avaliados)} (${share(unit.avaliados, unit.contatos)})` : '—'}</td>
             <td className="px-3 py-2 text-right tabular-nums text-slate-600">{unit.statusKnown ? number(unit.pendentes) : '—'}</td>
-            <td className="px-3 py-2 text-right tabular-nums text-slate-600">{aggregate ? '—' : number(unit.semInfo)}</td>
+            <td className="px-3 py-2 text-right tabular-nums text-slate-600">{number(unit.semInfo)}</td>
           </tr>)}</tbody>
         </table>
       </div>

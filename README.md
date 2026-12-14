@@ -52,9 +52,7 @@ Aceita `.xlsx` e `.xls`, até 10 MB. Arquivos XLS dependem de `xlrd`, incluído 
 
 O arquivo `exemplos/planilha-exemplo-completa.xlsx` traz dados sintéticos com todas as colunas descritas abaixo, incluindo a aba de contatos. Ele é gerado por `backend/gerar_planilha_exemplo.py` e serve de modelo para montar a planilha.
 
-Em arquivos com várias abas, a importação identifica as abas com município ou unidade e contagens de casos. **Vence a aba com mais contagens preenchidas**; latitude e longitude apenas desempatam. O nome da aba escolhida aparece nas observações da importação. As outras abas não são somadas, evitando duplicação entre dados originais, dados preparados e indicadores. Na planilha usada neste trabalho, isso seleciona **Dados Originais**, que traz os números e as colunas de Neural e de contatos, enquanto **Dados Leaflet** está vazia. Quando só existe unidade, ela é usada como localidade.
-
-As coordenadas não precisam estar na mesma aba dos números: a importação procura latitude e longitude em qualquer aba do arquivo e liga à UBS pelo `ID_Unidade` ou pelo nome da unidade (sem distinguir acentos, maiúsculas ou espaços repetidos).
+Em arquivos com várias abas, a importação identifica as abas com município ou unidade e contagens de casos. Prioriza uma aba com latitude e longitude; em caso de empate, usa a primeira na ordem do arquivo. O nome da aba escolhida aparece nas observações da importação. As outras abas não são somadas, evitando duplicação entre dados originais, dados preparados e indicadores. Na planilha usada neste trabalho, isso seleciona **Dados Leaflet** em vez de **Dados Originais**. Quando só existe unidade, ela é usada como localidade e as coordenadas fornecidas posicionam o ponto.
 
 | Campo | Uso |
 |---|---|
@@ -65,32 +63,9 @@ As coordenadas não precisam estar na mesma aba dos números: a importação pro
 | `casos_novos` | Contagem inteira não negativa; pode ser derivada de PB + MB quando ausente. |
 | `classificacao_operacional` | PB ou MB no formato detalhado. Ausência não é tratada como PB. |
 | `pb`, `mb` | Contagens do formato agregado. |
-| `latitude`, `longitude` | Coordenadas de referência opcionais; aceitam decimal com vírgula. Podem estar em outra aba. |
-| `neural` ou `neural_pura` | Casos da forma neural pura. Vazio significa "não informado", não zero. |
-| `contatos` | Contagem de contatos da linha, para planilhas sem a aba de contatos. Vazio significa "não informado". |
+| `latitude`, `longitude` | Coordenadas de referência opcionais; aceitam decimal com vírgula. |
 
 Campos adicionais: bairro, unidade, faixa etária, sexo, acompanhamento, formas clínicas, menores de 15 anos e grau de incapacidade 2.
-
-### UBS sem latitude e longitude
-
-Uma planilha pode trazer UBS que não estão na aba de coordenadas, por exemplo unidades acrescentadas depois. Elas continuam nos indicadores, nos filtros e na fila de UBS; ficam apenas fora do mapa. A importação avisa quantas são e nomeia as primeiras.
-
-Há dois jeitos de posicioná-las:
-
-1. **Na planilha**, acrescentando a unidade à aba que tem `Latitude` e `Longitude`, com o mesmo nome ou `ID_Unidade` usado na aba de dados.
-2. **Em `backend/data/unidades.json`**, uma referência local de coordenadas por UBS, no mesmo espírito de `municipios.json`:
-
-```json
-{
-  "unidades": [
-    { "unidade": "UNIDADE DE SAÚDE DA FAMÍLIA VILINHA", "id_unidade": null, "latitude": -5.5301, "longitude": -47.4702 }
-  ]
-}
-```
-
-O arquivo já vem com as UBS da planilha atual que não têm coordenada, com `latitude` e `longitude` em branco, para serem preenchidas. Entradas sem coordenada válida são ignoradas. O `id_unidade` é opcional e tem prioridade sobre o nome. O arquivo é lido uma vez por processo: reinicie o backend após editá-lo.
-
-Não invente coordenadas: uma UBS sem localização confiável no mapa é preferível a um ponto errado.
 
 Registros sem localidade ou com datas inválidas são descartados e contabilizados no retorno. A importação é rejeitada quando não restam registros válidos. Ausência de data e de bimestre mantém a convenção legada de 2000; bimestres sem ano também usam 2000 como referência interna e recebem uma observação visível. Informe o ano antes de interpretar tendências.
 
@@ -120,7 +95,7 @@ Aba `Contatos`:
 
 Regras: o contato é contado por vínculo contato-caso, e o painel mostra também as pessoas distintas. Linhas repetidas do mesmo contato para o mesmo caso são removidas. Se as repetições divergem, a primeira é mantida e a importação avisa. Contatos sem `id_contato` ou `id_caso` são descartados. Colunas como nome, CPF, CNS, telefone e endereço são ignoradas. Códigos com formato de CPF ou CNS fazem a importação ser recusada. Planilhas sem a aba de contatos continuam funcionando.
 
-A fila de UBS mostra, em cada quadro, casos novos, casos de Neural Pura, contatos identificados, contatos investigados (avaliados, com o percentual da UBS) e contatos pendentes. As três UBS com mais contatos recebem o selo “1º/2º/3º em contatos”, e o quadro informa a posição de cada UBS. Há um terceiro critério de ordenação, **Mais contatos identificados** (desempate por casos novos), disponível quando a planilha informa contatos, pela aba ou pela coluna. Nos dois critérios originais, Neural Pura e contatos continuam fora da ordem. Dado não informado aparece como “—”.
+A fila de UBS mostra, em cada quadro, casos novos, casos de Neural Pura, contatos identificados, contatos investigados (avaliados, com o percentual da UBS) e contatos pendentes. As três UBS com mais contatos recebem o selo “1º/2º/3º em contatos”, e o quadro informa a posição de cada UBS. Há um terceiro critério de ordenação, **Mais contatos identificados** (desempate por casos novos), disponível só quando a planilha tem aba de contatos. Nos dois critérios originais, Neural Pura e contatos continuam fora da ordem. Dado não informado aparece como “—”.
 
 A seção de contatos destaca as três UBS com mais contatos (clique para analisar a unidade). Na área final de gráficos, **Casos novos e contatos** mostra lado a lado, sem somar:
 
@@ -131,21 +106,6 @@ A seção de contatos destaca as três UBS com mais contatos (clique para analis
 `/analytics/contatos` devolve essa série em `comparativo_periodo` (`periodo`, `casos_novos`, `contatos`, `avaliados`, `pendentes`) e o número de `contatos_sem_periodo`.
 
 O recorte por UBS e localidade usa a UBS do contato. Os recortes por forma clínica, período, bairro e sinais usam o caso vinculado e exigem `id_caso` na aba de casos.
-
-#### Planilhas sem a aba de contatos
-
-Quando a aba `Contatos` não existe mas a aba de casos traz uma coluna `contatos` com a contagem da linha, o painel entra em **modo agregado**. A importação avisa quantos contatos a coluna informa.
-
-| | Modo detalhado (aba `Contatos`) | Modo agregado (coluna `contatos`) |
-|---|---|---|
-| Total de contatos | sim | sim |
-| Contatos por UBS e por período | sim | sim |
-| Avaliados, pendentes e outras situações | sim | **não** — aparecem como “—” |
-| Pessoas distintas e casos com contatos | sim | **não** |
-| Tabela de acompanhamento individual | sim | **não é exibida** |
-| Visão “Investigação” no gráfico por UBS | sim | **não é oferecida** |
-
-No modo agregado a contagem está na própria linha do caso, então ela acompanha **todos** os filtros, inclusive forma clínica, bairro e período, sem depender de `id_caso`. Os campos de situação vêm como `null` em `/analytics/contatos`, e `modo` identifica qual dos dois está em uso. Contatos continuam fora dos indicadores de casos nos dois modos.
 
 ## Mapa e indicadores
 
@@ -169,7 +129,6 @@ Referências para validação técnica e epidemiológica: [Leaflet: dimensão do
 - `frontend/src/components/HeatMap.tsx`: mapa, cobertura e controles.
 - `backend/services/excel_parser.py`: normalização e validação.
 - `backend/services/geocoding.py`: resolução local de coordenadas.
-- `backend/data/unidades.json`: coordenadas por UBS, preenchidas pela equipe.
 - `backend/services/analytics.py`: agregações e sinais exploratórios.
 - `backend/services/contacts.py`: aba de contatos, vínculo com os casos e indicadores.
 - `backend/services/data_store.py`: armazenamento compartilhado em memória.
@@ -189,7 +148,6 @@ Em hospedagem estática, configure um proxy reverso para `/api` e fallback das r
 | GET | `/analytics/resumo` | Resumo e séries |
 | GET | `/analytics/mapa` | Pontos agregados |
 | GET | `/analytics/alertas` | Sinais exploratórios |
-| GET | `/analytics/contatos` | Contatos do recorte; `modo` diz se vêm da aba ou da coluna agregada |
 
 Filtros: estado, município, bairro, unidade, id da unidade, bimestre, forma predominante, flags de menores de 15/grau 2, classificação e datas.
 

@@ -36,12 +36,11 @@ export function ContactMonitoring({ data, selectedUnit, onSelectUnit }: {
   }, [contacts, search, status]);
 
   if (!data) return null;
-  const aggregate = data.disponivel && data.modo === 'agregado';
 
   const header = <div className="max-w-3xl">
     <p className="eyebrow mb-1">Vigilância de contatos domiciliares</p>
     <h2 id="contacts-title" className="section-title flex items-center gap-2"><Users size={21} className="text-teal-700" />Contatos dos casos diagnosticados</h2>
-    <p className="mt-2 text-sm leading-relaxed text-slate-500">{aggregate ? 'Pessoas que convivem com os casos e devem ser examinadas pela equipe.' : 'Pessoas que convivem com os casos, registradas por código anonimizado para avaliação e acompanhamento.'} <strong className="font-semibold text-slate-700">Contatos não são casos confirmados</strong> e não entram nos indicadores de casos.</p>
+    <p className="mt-2 text-sm leading-relaxed text-slate-500">Pessoas que convivem com os casos, registradas por código anonimizado para avaliação e acompanhamento. <strong className="font-semibold text-slate-700">Contatos não são casos confirmados</strong> e não entram nos indicadores de casos.</p>
     {selectedUnit && <p className="mt-3 inline-flex rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800">Somente contatos da unidade selecionada: {selectedUnit}</p>}
   </div>;
 
@@ -53,21 +52,18 @@ export function ContactMonitoring({ data, selectedUnit, onSelectUnit }: {
   }
 
   // Sem nenhuma situação informada, avaliados e pendentes são desconhecidos, e não zero
-  // missing null = base agregada, sem situação de avaliação
-  const unknown = (total: number, missing: number | null) => !data.avaliacao_disponivel || missing === null || (total > 0 && missing === total);
+  const unknown = (total: number, missing: number) => !data.avaliacao_disponivel || (total > 0 && missing === total);
   const noStatus = unknown(data.total, data.sem_informacao);
-  const noStatusDetail = aggregate ? 'A planilha informa só o total de contatos' : 'Avaliação não informada';
   const tiles: { label: string; value: number | null; detail: string; icon: typeof Clock; iconColor: string }[] = [
-    { label: 'Contatos identificados', value: data.total, detail: aggregate ? 'Total informado na coluna de contatos da planilha' : `${number(data.pessoas_distintas ?? 0)} pessoas distintas · ${number(data.casos_com_contatos ?? 0)} casos com contatos`, icon: Users, iconColor: 'text-teal-700' },
-    { label: 'Investigados (avaliados)', value: noStatus ? null : data.avaliados, detail: noStatus ? noStatusDetail : `${share(data.avaliados ?? 0, data.total)} dos contatos do recorte`, icon: STATUS.avaliado.icon, iconColor: STATUS.avaliado.iconColor },
-    { label: 'Pendentes de avaliação', value: noStatus ? null : data.pendentes, detail: noStatus ? noStatusDetail : `${share(data.pendentes ?? 0, data.total)} dos contatos do recorte`, icon: STATUS.pendente.icon, iconColor: STATUS.pendente.iconColor },
-    { label: 'Sem informação ou outra situação', value: data.sem_informacao === null ? null : data.sem_informacao + (data.outra_situacao ?? 0), detail: data.sem_informacao === null ? noStatusDetail : `${number(data.sem_informacao)} sem informação · ${number(data.outra_situacao ?? 0)} outra situação. Não contam como avaliados nem pendentes.`, icon: STATUS.sem_informacao.icon, iconColor: STATUS.sem_informacao.iconColor },
+    { label: 'Contatos identificados', value: data.total, detail: `${number(data.pessoas_distintas)} pessoas distintas · ${number(data.casos_com_contatos)} casos com contatos`, icon: Users, iconColor: 'text-teal-700' },
+    { label: 'Investigados (avaliados)', value: noStatus ? null : data.avaliados, detail: noStatus ? 'Avaliação não informada' : `${share(data.avaliados, data.total)} dos contatos do recorte`, icon: STATUS.avaliado.icon, iconColor: STATUS.avaliado.iconColor },
+    { label: 'Pendentes de avaliação', value: noStatus ? null : data.pendentes, detail: noStatus ? 'Avaliação não informada' : `${share(data.pendentes, data.total)} dos contatos do recorte`, icon: STATUS.pendente.icon, iconColor: STATUS.pendente.iconColor },
+    { label: 'Sem informação ou outra situação', value: data.sem_informacao + data.outra_situacao, detail: `${number(data.sem_informacao)} sem informação · ${number(data.outra_situacao)} outra situação. Não contam como avaliados nem pendentes.`, icon: STATUS.sem_informacao.icon, iconColor: STATUS.sem_informacao.iconColor },
   ];
   const notes = [
     data.filtros_nao_aplicados.length > 0 && `Os filtros de ${data.filtros_nao_aplicados.join(', ')} não se aplicam aos contatos: a aba de casos não tem id_caso para fazer o vínculo.`,
     data.caso_nao_encontrado > 0 && `${number(data.caso_nao_encontrado)} contatos citam um caso que não existe na aba de casos.`,
-    aggregate && 'A planilha não tem a aba Contatos: estes são os totais informados na coluna de contatos, por UBS e por período. Não é possível saber quantas pessoas distintas são, nem quais já foram avaliadas.',
-    !aggregate && !data.avaliacao_disponivel && 'A aba de contatos não informa a situação da avaliação.',
+    !data.avaliacao_disponivel && 'A aba de contatos não informa a situação da avaliação.',
   ].filter((note): note is string => Boolean(note));
   // por_unidade já vem ordenado por total de contatos (desc.); só UBS identificadas entram no destaque
   const top = data.por_unidade.filter(unit => unit.unidade && unit.total > 0).slice(0, 3);
@@ -109,17 +105,17 @@ export function ContactMonitoring({ data, selectedUnit, onSelectUnit }: {
                 : <span className={unit.unidade ? 'font-semibold text-slate-800' : 'italic text-slate-500'}>{unit.unidade ?? 'UBS não informada'}</span>}
                 <span className="mt-1 block text-xs text-slate-500">{[unit.municipio, unit.estado].filter(Boolean).join(' · ') || 'Localidade não informada'}</span></td>
               <td className="px-4 py-4 text-right font-semibold tabular-nums text-slate-800">{number(unit.total)}</td>
-              <td className="px-4 py-4 text-right tabular-nums text-slate-600">{unknown(unit.total, unit.sem_informacao) ? '—' : number(unit.avaliados ?? 0)}</td>
-              <td className="px-4 py-4 text-right tabular-nums text-slate-600">{unknown(unit.total, unit.sem_informacao) ? '—' : number(unit.pendentes ?? 0)}</td>
-              <td className="px-4 py-4 text-right tabular-nums text-slate-600">{unit.sem_informacao === null ? '—' : number(unit.sem_informacao + (unit.outra_situacao ?? 0))}</td>
-              <td className="min-w-[170px] px-6 py-4"><div className="flex items-center gap-3"><div className="h-1.5 w-20 rounded-full bg-slate-100"><div className="h-full rounded-full bg-teal-600" style={{ width: `${unit.total && unit.avaliados !== null ? unit.avaliados / unit.total * 100 : 0}%` }} /></div><span className="tabular-nums text-slate-600">{unknown(unit.total, unit.sem_informacao) ? '—' : share(unit.avaliados ?? 0, unit.total)}</span></div></td>
+              <td className="px-4 py-4 text-right tabular-nums text-slate-600">{unknown(unit.total, unit.sem_informacao) ? '—' : number(unit.avaliados)}</td>
+              <td className="px-4 py-4 text-right tabular-nums text-slate-600">{unknown(unit.total, unit.sem_informacao) ? '—' : number(unit.pendentes)}</td>
+              <td className="px-4 py-4 text-right tabular-nums text-slate-600">{number(unit.sem_informacao + unit.outra_situacao)}</td>
+              <td className="min-w-[170px] px-6 py-4"><div className="flex items-center gap-3"><div className="h-1.5 w-20 rounded-full bg-slate-100"><div className="h-full rounded-full bg-teal-600" style={{ width: `${unit.total ? unit.avaliados / unit.total * 100 : 0}%` }} /></div><span className="tabular-nums text-slate-600">{unknown(unit.total, unit.sem_informacao) ? '—' : share(unit.avaliados, unit.total)}</span></div></td>
             </tr>)}</tbody>
           </table>
         </div>
         {data.por_unidade.length > 5 && <div className="border-t border-slate-100 px-6 py-3"><button className="button-secondary" aria-expanded={showAllUnits} onClick={() => setShowAllUnits(!showAllUnits)}>{showAllUnits ? 'Mostrar menos UBS' : `Ver todas as ${data.por_unidade.length} UBS`}</button></div>}
       </div>
 
-      {!aggregate && <div className="border-t border-slate-100">
+      <div className="border-t border-slate-100">
         <div className="flex flex-wrap items-end justify-between gap-3 px-5 pt-5 sm:px-6">
           <div><h3 className="text-sm font-semibold text-slate-700">Acompanhamento individual</h3><p className="mt-1 text-xs text-slate-500">Cada linha é um contato vinculado a um caso. Somente códigos anonimizados são exibidos.</p></div>
           <div className="flex flex-wrap gap-2">
@@ -145,7 +141,7 @@ export function ContactMonitoring({ data, selectedUnit, onSelectUnit }: {
         </div>
         {!matches.length && <p role="status" className="px-6 py-5 text-sm text-slate-500">Nenhum contato encontrado. Ajuste a busca ou a situação.</p>}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-6 py-4 text-xs text-slate-500"><span>{visibleContacts.length} de {matches.length} contatos{matches.length !== data.total && ` (${number(data.total)} no recorte)`}</span>{matches.length > 10 && <button className="button-secondary" aria-expanded={showAllContacts} onClick={() => setShowAllContacts(!showAllContacts)}>{showAllContacts ? 'Mostrar menos' : 'Ver todos os contatos'}</button>}</div>
-      </div>}
+      </div>
     </>}
   </section>;
 }

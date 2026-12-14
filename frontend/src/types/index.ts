@@ -16,7 +16,6 @@ export interface CasoHanseniase {
   virchowiana?: number;
   indeterminada?: number;
   neural_pura?: number;
-  contatos_identificados?: number;
   total_formas?: number;
   menores_de_15?: number;
   grau_incapacidade_2?: number;
@@ -49,42 +48,39 @@ export interface ContatoDomiciliar {
   caso_encontrado: boolean | null;
 }
 
-/** null nos campos de situação = planilha sem a aba de contatos (modo agregado) */
 export interface ContatosPorUnidade {
   unidade: string | null;
   municipio: string | null;
   estado: string | null;
   total: number;
-  avaliados: number | null;
-  pendentes: number | null;
-  outra_situacao: number | null;
-  sem_informacao: number | null;
+  avaliados: number;
+  pendentes: number;
+  outra_situacao: number;
+  sem_informacao: number;
 }
 
 export interface ComparativoPeriodo {
   periodo: string;
   casos_novos: number;
   contatos: number;
-  avaliados: number | null;
-  pendentes: number | null;
+  avaliados: number;
+  pendentes: number;
 }
 
 export type ContatosResumo =
   | { disponivel: false }
   | {
     disponivel: true;
-    /** detalhado = aba Contatos (uma linha por pessoa); agregado = só a contagem na linha do caso */
-    modo: 'detalhado' | 'agregado';
     vinculo_verificavel: boolean;
     avaliacao_disponivel: boolean;
     acompanhamento_disponivel: boolean;
     total: number;
-    pessoas_distintas: number | null;
-    casos_com_contatos: number | null;
-    avaliados: number | null;
-    pendentes: number | null;
-    outra_situacao: number | null;
-    sem_informacao: number | null;
+    pessoas_distintas: number;
+    casos_com_contatos: number;
+    avaliados: number;
+    pendentes: number;
+    outra_situacao: number;
+    sem_informacao: number;
     caso_nao_encontrado: number;
     por_unidade: ContatosPorUnidade[];
     acompanhamento: Record<string, number>;

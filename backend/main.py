@@ -12,8 +12,7 @@ from services.data_store import data_store
 from services.excel_parser import parse_excel
 from services.geocoding import enrich_dataframe
 from services.analytics import get_resumo, get_mapa_data, get_alertas
-from services.contacts import (CASE_FILTERS, aggregate_contact_summary, aggregate_contacts_available,
-                               case_id_warnings, contact_summary, filter_contacts, parse_contacts)
+from services.contacts import CASE_FILTERS, case_id_warnings, contact_summary, filter_contacts, parse_contacts
 
 DEFAULT_ORIGINS = [
     'http://localhost:5173',
@@ -82,12 +81,6 @@ async def upload_file(file: UploadFile = File(...), demonstracao: bool = Form(Fa
         unmapped = int(df.loc[df['latitude'].isna() | df['longitude'].isna(), 'casos_novos'].sum())
         if unmapped:
             warnings.append(f'{unmapped} casos novos sem localização. A referência municipal é parcial; informe latitude e longitude para ampliar a cobertura.')
-        unlocated = sorted(df.loc[df['latitude'].isna() & df['unidade'].notna(), 'unidade'].unique())
-        if unlocated:
-            warnings.append(
-                f'{len(unlocated)} UBS sem latitude e longitude: {", ".join(unlocated[:5])}'
-                f'{"…" if len(unlocated) > 5 else ""}. Elas continuam nos indicadores e nas listas, '
-                'apenas fora do mapa. Informe as coordenadas na planilha ou em backend/data/unidades.json.')
         discarded = metadata['total_registros'] - metadata['registros_validos']
         if discarded:
             warnings.append(f'{discarded} registros descartados por localidade ou data inválida.')
@@ -96,12 +89,6 @@ async def upload_file(file: UploadFile = File(...), demonstracao: bool = Form(Fa
         warnings.extend(case_id_warnings(df))
         contacts, contacts_metadata, contact_warnings = parse_contacts(contents, df)
         warnings.extend(contact_warnings)
-        if contacts is None and aggregate_contacts_available(df):
-            total_contatos = int(pd.to_numeric(df['contatos_identificados'], errors='coerce').fillna(0).sum())
-            warnings.append(
-                f'A coluna de contatos informa {total_contatos} contatos, sem a aba de contatos. '
-                'O painel mostra os totais por UBS e por período; a situação da avaliação e o número de '
-                'pessoas distintas só aparecem com a aba Contatos, uma linha por pessoa.')
         data_store.set_data(df, {'filename': file.filename, 'demonstracao': demonstracao, 'warnings': warnings},
                             contacts, contacts_metadata)
         
@@ -318,8 +305,7 @@ async def analytics_contatos(
     )
     contacts, metadata = data_store.get_contacts()
     if contacts is None:
-        # Sem a aba de contatos, usa a contagem informada na própria linha do caso, se houver
-        return aggregate_contact_summary(data_store.filter_data(**kwargs), data_store.get_data())
+        return contact_summary(None, metadata, [])
     case_filters = {key: value for key, value in kwargs.items() if key in CASE_FILTERS}
     case_ids = None
     if metadata.get('vinculo_verificavel') and case_filters:
