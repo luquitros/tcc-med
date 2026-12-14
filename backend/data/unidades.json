@@ -1,0 +1,15 @@
+{
+  "observacao": "Coordenadas das unidades de saude que a planilha nao traz. Preencha latitude e longitude (graus decimais, com ponto). Entradas sem coordenada valida sao ignoradas e a UBS continua nos indicadores, apenas fora do mapa. O campo id_unidade e opcional e tem prioridade sobre o nome.",
+  "unidades": [
+    { "unidade": "UNIDADE DE SAÚDE BOM SUCESSO", "id_unidade": null, "latitude": null, "longitude": null },
+    { "unidade": "UNIDADE DE SAÚDE DA FAMÍLIA BOCA DA MATA", "id_unidade": null, "latitude": null, "longitude": null },
+    { "unidade": "UNIDADE DE SAÚDE DA FAMÍLIA BURITÍ", "id_unidade": null, "latitude": null, "longitude": null },
+    { "unidade": "UNIDADE DE SAÚDE DA FAMÍLIA CAFETEIRA", "id_unidade": null, "latitude": null, "longitude": null },
+    { "unidade": "UNIDADE DE SAÚDE DA FAMÍLIA OURO VERDE", "id_unidade": null, "latitude": null, "longitude": null },
+    { "unidade": "UNIDADE DE SAÚDE DA FAMÍLIA REDENÇÃO II", "id_unidade": null, "latitude": null, "longitude": null },
+    { "unidade": "UNIDADE DE SAÚDE DA FAMÍLIA SANTA INÊS", "id_unidade": null, "latitude": null, "longitude": null },
+    { "unidade": "UNIDADE DE SAÚDE DA FAMÍLIA SEBASTIÃO RÉGIS", "id_unidade": null, "latitude": null, "longitude": null },
+    { "unidade": "UNIDADE DE SAÚDE DA FAMÍLIA VILINHA", "id_unidade": null, "latitude": null, "longitude": null },
+    { "unidade": "UNIDADE DO AMBULATÓRIO DO CTA", "id_unidade": null, "latitude": null, "longitude": null }
+  ]
+}

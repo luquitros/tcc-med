@@ -20,6 +20,8 @@ class CasoHanseniase(BaseModel):
     virchowiana: Optional[int] = 0
     indeterminada: Optional[int] = 0
     neural_pura: Optional[int] = None
+    # Contagem de contatos informada na própria linha (planilha sem aba de contatos)
+    contatos_identificados: Optional[int] = None
     total_formas: Optional[int] = 0
     menores_de_15: Optional[int] = 0
     grau_incapacidade_2: Optional[int] = 0

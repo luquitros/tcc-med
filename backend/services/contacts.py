@@ -318,6 +318,7 @@ def contact_summary(contacts: pd.DataFrame | None, metadata: dict, not_applied: 
          'situacao_avaliacao', 'situacao_acompanhamento', 'caso_encontrado']]
     return {
         'disponivel': True,
+        'modo': 'detalhado',
         'vinculo_verificavel': metadata.get('vinculo_verificavel', False),
         'avaliacao_disponivel': metadata.get('avaliacao_disponivel', False),
         'acompanhamento_disponivel': metadata.get('acompanhamento_disponivel', False),
@@ -335,4 +336,69 @@ def contact_summary(contacts: pd.DataFrame | None, metadata: dict, not_applied: 
         'comparativo_periodo': series,
         'contatos_sem_periodo': undated,
         'contatos': records.astype(object).where(records.notna(), None).to_dict(orient='records'),
+    }
+
+
+def aggregate_contacts_available(cases: pd.DataFrame) -> bool:
+    """A base traz a contagem de contatos na própria linha do caso?"""
+    column = 'contatos_identificados'
+    return column in cases.columns and bool(pd.to_numeric(cases[column], errors='coerce').notna().any())
+
+
+def aggregate_contact_summary(cases_in_scope: pd.DataFrame, all_cases: pd.DataFrame) -> dict:
+    """Resumo dos contatos para planilhas sem a aba de contatos, só com a contagem por linha.
+
+    Sem a aba não existem pessoas nem situação de avaliação: só totais por UBS e por período.
+    Como a contagem está na linha do caso, ela acompanha todos os filtros dos casos.
+    """
+    if not aggregate_contacts_available(all_cases):
+        return {'disponivel': False}
+
+    frame = cases_in_scope.assign(
+        _contatos=pd.to_numeric(cases_in_scope.get('contatos_identificados'), errors='coerce').fillna(0))
+    keys = ['unidade', 'municipio', 'estado']
+    units = []
+    if not frame.empty:
+        for (unit, city, state), group in frame.fillna({key: '' for key in keys}).groupby(keys):
+            total = int(group['_contatos'].sum())
+            if not total:
+                continue  # UBS sem contatos informados não entra na lista
+            units.append({
+                'unidade': unit or None, 'municipio': city or None, 'estado': state or None,
+                'total': total, 'avaliados': None, 'pendentes': None,
+                'outra_situacao': None, 'sem_informacao': None,
+            })
+        units.sort(key=lambda item: (item['unidade'] is None, -item['total'], item['unidade'] or ''))
+
+    from services.analytics import period_label
+    series, undated = [], 0
+    if not frame.empty:
+        dated = frame[frame['data_notificacao'].notna()]
+        undated = int(frame.loc[frame['data_notificacao'].isna(), '_contatos'].sum())
+        by_month = dated.groupby(dated['data_notificacao'].dt.to_period('M')).agg(
+            casos=('casos_novos', 'sum'), contatos=('_contatos', 'sum'))
+        series = [{'periodo': period_label(period), 'casos_novos': int(row.casos),
+                   'contatos': int(row.contatos), 'avaliados': None, 'pendentes': None}
+                  for period, row in by_month.iterrows()]
+
+    return {
+        'disponivel': True,
+        'modo': 'agregado',
+        'vinculo_verificavel': True,  # a contagem está na linha do caso: todos os filtros se aplicam
+        'avaliacao_disponivel': False,
+        'acompanhamento_disponivel': False,
+        'total': int(frame['_contatos'].sum()) if not frame.empty else 0,
+        'pessoas_distintas': None,
+        'casos_com_contatos': None,
+        'avaliados': None,
+        'pendentes': None,
+        'outra_situacao': None,
+        'sem_informacao': None,
+        'caso_nao_encontrado': 0,
+        'por_unidade': units,
+        'acompanhamento': {},
+        'filtros_nao_aplicados': [],
+        'comparativo_periodo': series,
+        'contatos_sem_periodo': undated,
+        'contatos': [],
     }
